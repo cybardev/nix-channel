@@ -1,10 +1,10 @@
 {
   lib,
   bun,
+  makeWrapper,
   buildNpmPackage,
   fetchFromGitHub,
   nix-update-script,
-  runtimeShell,
 }:
 
 buildNpmPackage (finalAttrs: {
@@ -19,6 +19,7 @@ buildNpmPackage (finalAttrs: {
   };
 
   nativeBuildInputs = [
+    makeWrapper
     bun
   ];
 
@@ -32,15 +33,11 @@ buildNpmPackage (finalAttrs: {
     # Built client assets are gitignored, so npm pack omits them; copy them in.
     cp -r src/public/. $out/lib/node_modules/degoog/src/public/
 
-    mkdir -p $out/bin
-    cat > $out/bin/degoog <<EOF
-    #!${runtimeShell}
-    export DEGOOG_DATA_DIR="\''${DEGOOG_DATA_DIR:-\''${XDG_DATA_HOME:-\$HOME/.local/share}/degoog}"
-    mkdir -p "\$DEGOOG_DATA_DIR"
-    cd $out/lib/node_modules/degoog
-    exec ${lib.getExe bun} run start "\$@"
-    EOF
-    chmod +x $out/bin/degoog
+    makeWrapper ${lib.getExe bun} $out/bin/degoog \
+      --add-flags "run start" \
+      --chdir $out/lib/node_modules/degoog \
+      --run 'export DEGOOG_DATA_DIR="''${DEGOOG_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/degoog}"; mkdir -p "$DEGOOG_DATA_DIR"' \
+      --inherit-argv0
   '';
 
   passthru.updateScript = nix-update-script { };
